@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VioLane — Traffic violation console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <link rel="stylesheet" href="/static/css/components.css" />
+  <link rel="stylesheet" href="/static/css/sections.css" />
+</head>
+<body class="vl-app">
+  <div class="vl-shell">
+
+  <header class="app-header">
+    <div class="brand-wrap">
+      <h1>VioLane</h1>
+      <span class="brand-path">traffic.console</span>
+      <p class="tagline">Upload a clip, pick a detector stack, then run the same pipeline as the Python app — streamed frame by frame.</p>
+    </div>
+    <div class="badges">
+      <span class="badge">YOLO</span>
+      <span class="badge upload">UPLOAD FIRST</span>
+      <span class="badge muted">EASYOCR</span>
+      <span class="badge live" id="live-badge" style="display:none">LIVE</span>
+    </div>
+  </header>
+
+  <nav class="vl-stepper" id="wizard-nav" aria-label="Workflow steps">
+    <div class="vl-step active" data-step="1"><span>1</span> <span class="vl-step-label">Source</span></div>
+    <div class="vl-step-line"></div>
+    <div class="vl-step" data-step="2"><span>2</span> <span class="vl-step-label">Stack</span></div>
+    <div class="vl-step-line"></div>
+    <div class="vl-step" data-step="3"><span>3</span> <span class="vl-step-label">Run</span></div>
+    <div class="vl-step-line"></div>
+    <div class="vl-step" data-step="4"><span>4</span> <span class="vl-step-label">Report</span></div>
+  </nav>
+
+  <!-- ============================ § 01 / SOURCE ============================ -->
+  <section class="screen-panel vl-screen vl-screen--enter" id="screen-upload">
+    <div class="vl-screen__inner vl-split">
+      <div>
+        <div class="vl-hook-row">
+          <span class="vl-hook-badge"><span class="dot" aria-hidden="true"></span> Violation-aware preview</span>
+        </div>
+        <p class="vl-screen-kicker">§ 01 / Source</p>
+        <h2 class="vl-screen-title">One clip.<br /><span class="accent">Every rule.</span></h2>
+        <p class="vl-screen-lead">Drop a video or still. The same detector stack as your Python pipeline — running in the browser with a live trace.</p>
+        <div class="drop-zone" id="drop-zone">
+          <input type="file" id="video" class="file-input" accept="video/mp4,video/quicktime,.mp4,.mov,.avi,.mkv,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.bmp" />
+          <p class="dz-lead">Drop a file here or browse</p>
+          <button type="button" class="btn btn-teal" id="pick-file">Choose file</button>
+          <div id="file-label" class="dz-file-label">No file selected</div>
+        </div>
+        <div class="btn-row-spaced">
+          <button type="button" class="btn btn-primary" id="btn-upload-next">Continue to detectors →</button>
+        </div>
+      </div>
+
+      <div class="vl-console" aria-hidden="true">
+        <div class="vl-console__bar">
+          <span class="vl-console__dots"><i></i><i></i><i></i></span>
+          ~/violane · pipeline.console
+        </div>
+        <div class="vl-console__body">
+          <div class="vl-console__prompt">› run <b>traffic.pipeline</b> --stream</div>
+          <div class="vl-console__row">detect · helmet<span class="lat ok">ready</span></div>
+          <div class="vl-console__row">detect · triple<span class="lat ok">ready</span></div>
+          <div class="vl-console__row">ocr · plate.pt<span class="lat ok">ready</span></div>
+          <div class="vl-console__row">zone · red_light<span class="lat">roi?</span></div>
+          <div class="vl-console__row">zone · no_parking<span class="lat">roi?</span></div>
+          <div class="vl-console__prompt">› awaiting source<span class="cursor"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ § 02 / STACK ============================ -->
+  <section class="screen-panel vl-screen" id="screen-models" style="display:none">
+    <div class="vl-screen__inner">
+      <div class="vl-hook-row">
+        <span class="vl-hook-badge"><span class="dot" aria-hidden="true"></span> Load only what you need</span>
+      </div>
+      <p class="vl-screen-kicker">§ 02 / Stack</p>
+      <h2 class="vl-screen-title">Choose your stack</h2>
+      <p class="vl-screen-lead">Checked weights load into memory. Trim the list for faster cold starts.</p>
+      <p id="recap-file" class="file-recap"></p>
+      <div id="model-boxes">Loading models…</div>
+      <div class="vl-hook-row" style="margin-top:1.5rem">
+        <span class="vl-hook-badge"><span class="dot" aria-hidden="true"></span> Zone rules</span>
+      </div>
+      <div id="rule-boxes" class="model-grid"></div>
+      <p id="load-count-label" class="file-recap" style="margin-top:1rem">0 models + 0 zone rules will load</p>
+      <p id="heavy-banner" class="file-recap" style="display:none;color:var(--amber);margin-top:0.35rem"></p>
+      <div class="btn-row-spaced" style="justify-content:space-between">
+        <button type="button" class="btn btn-ghost" id="btn-back-upload">← Back</button>
+        <button type="button" class="btn btn-primary" id="btn-models-next">Continue to run →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ § 03 / RUN ============================ -->
+  <section class="screen-panel vl-screen" id="screen-process" style="display:none">
+    <div class="vl-screen__inner">
+      <div class="vl-hook-row">
+        <span class="vl-hook-badge"><span class="dot" aria-hidden="true"></span> Stream while it runs</span>
+      </div>
+      <p class="vl-screen-kicker" id="process-kicker">§ 03 / Run</p>
+      <h2 class="vl-screen-title" id="process-title">Run the pipeline</h2>
+      <p class="vl-screen-lead" id="process-lead">Set the truck window, start the job, and watch frames plus plate crops stream in live.</p>
+
+      <div class="vl-process-bar">
+        <span class="vl-bar-label">File</span>
+        <span class="file-pill" id="process-file-pill">—</span>
+        <span class="vl-bar-label">Stack</span>
+        <div class="selected-chips" id="selected-chips"></div>
+      </div>
+
+      <div class="vl-zone-config" id="zone-config" style="display:none">
+        <div class="vl-zone-config__head">
+          <span class="vl-zone-config__icon" aria-hidden="true">◎</span>
+          <div>
+            <p class="vl-zone-config__title">Configure zones</p>
+            <p class="vl-zone-config__sub">Your selected zone rules need regions drawn on the footage before running.</p>
+          </div>
+          <span id="roi-status" class="vl-roi-chip">ROI: not configured</span>
+        </div>
+        <div id="roi-controls" class="vl-zone-config__btns">
+          <button type="button" class="btn btn-ghost" id="btn-roi-signal" style="display:none">Configure signal ROI</button>
+          <button type="button" class="btn btn-ghost" id="btn-roi-violation" style="display:none">Configure violation zones</button>
+          <button type="button" class="btn btn-ghost" id="btn-roi-nopark" style="display:none">Configure no-parking zone</button>
+        </div>
+      </div>
+
+      <div class="control-strip">
+        <p class="hint">Restricted-hours truck rule uses the window below. Click <strong>Run analysis</strong> when ready.</p>
+        <div class="truck-mini">
+          Truck window
+          <input type="number" id="truck_s" min="0" max="23" value="6" title="start hour" />
+          –
+          <input type="number" id="truck_e" min="1" max="24" value="22" title="end hour exclusive" />
+        </div>
+        <button type="button" class="btn btn-ghost" id="btn-back-models-2">← Back</button>
+        <button type="button" class="btn btn-run" id="run">Run analysis</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ § 04 / REPORT ============================ -->
+  <div class="vl-results-bar" id="vl-results-bar" style="display:none">
+    <div class="vl-results-bar__info">
+      <span class="vl-results-bar__eyebrow">§ 04 / Report</span>
+      <span class="vl-results-bar__title">Live analysis</span>
+      <span class="file-pill" id="results-file-pill">—</span>
+      <div class="selected-chips" id="results-chips"></div>
+    </div>
+    <button type="button" class="btn btn-primary" id="btn-new-analysis">+ New analysis</button>
+  </div>
+
+  <div class="vl-work-grid" id="vl-workspace" style="display:none">
+    <main class="main-col">
+      <div class="video-shell" id="video-shell">
+        <div class="placeholder" id="ph-main">Output preview appears here when you run.<br /><span style="font-size:0.8em;opacity:0.8">Annotated frames stream in <strong>real time</strong> (violations on-frame, paced to source FPS when enabled in config).</span></div>
+        <img class="live-frame" id="live-frame" alt="" style="display:none" />
+        <img class="poster" id="poster" alt="" style="display:none" />
+        <video id="player" controls playsinline style="display:none"></video>
+        <div class="hud" id="hud" style="display:none">
+          FRAME <strong id="hud-frame">0</strong> / <span class="hl" id="hud-total">0</span><br />
+          FPS <span class="hl" id="hud-fps">—</span><br />
+          VIOLATIONS <strong id="hud-viol">0</strong> · PLATE READS <span class="hl" id="hud-track">0</span>
+        </div>
+      </div>
+
+      <div class="vl-trace" id="vl-trace" aria-hidden="true">
+        <div class="vl-trace__stage" data-stage="decode"><span class="vl-trace__num">01</span><span class="vl-trace__name">DECODE</span><div class="vl-trace__bar"></div></div>
+        <div class="vl-trace__stage" data-stage="detect"><span class="vl-trace__num">02</span><span class="vl-trace__name">DETECT</span><div class="vl-trace__bar"></div></div>
+        <div class="vl-trace__stage" data-stage="ocr"><span class="vl-trace__num">03</span><span class="vl-trace__name">OCR</span><div class="vl-trace__bar"></div></div>
+        <div class="vl-trace__stage" data-stage="rules"><span class="vl-trace__num">04</span><span class="vl-trace__name">RULES</span><div class="vl-trace__bar"></div></div>
+        <div class="vl-trace__stage" data-stage="stream"><span class="vl-trace__num">05</span><span class="vl-trace__name">STREAM</span><div class="vl-trace__bar"></div></div>
+      </div>
+
+      <div class="thumb-head" id="viol-thumbs-head" style="display:none">VIOLATION SCREENSHOTS</div>
+      <div class="thumb-strip viol" id="viol-thumbs" style="display:none"></div>
+      <div class="thumb-head" id="plate-thumbs-head" style="display:none">PLATE READS</div>
+      <div class="thumb-loading" id="plate-loading" style="display:none"><span class="spinner"></span><span id="plate-loading-text">Reading plates…</span></div>
+      <div class="thumb-strip" id="thumbs" style="display:none"></div>
+    </main>
+
+    <aside class="sidebar">
+      <div class="card">
+        <h3>LIVE STATS</h3>
+        <div class="stat-row">
+          <div class="stat-big viol">
+            <div class="label">VIOLATIONS</div>
+            <div class="value" id="st-viol">0</div>
+          </div>
+          <div class="stat-big track">
+            <div class="label">PLATE READS</div>
+            <div class="value" id="st-track">0</div>
+          </div>
+        </div>
+        <div class="stat-sub"><span>THIS FRAME · VIOLATIONS</span><span class="hl" id="st-frame-viol">0</span></div>
+        <div class="stat-sub"><span>FRAME</span><span class="hl" id="st-frame">0 / 0</span></div>
+        <div class="speed-slider">
+          <label>Playback speed (preview player)</label>
+          <input type="range" id="playback-speed" min="0.25" max="2" step="0.25" value="1" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>RULES</h3>
+        <ul class="zone-list" id="rule-list">
+          <li><span class="zname">Helmet</span></li>
+          <li><span class="zname">Triple seat</span></li>
+          <li><span class="zname">Restricted hours (truck)</span></li>
+          <li><span class="zname">Plate OCR</span></li>
+          <li><span class="zname">Red light</span></li>
+          <li><span class="zname">No parking</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>RECENT EVENTS</h3>
+        <div class="event-log" id="event-log">
+          <div class="ev" style="opacity:0.7">Violations and plate reads stream here during a run.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast"></div>
+
+  </div>
+
+  <div class="vl-lightbox" id="vl-lightbox" role="dialog" aria-modal="true" aria-label="Enlarged image" aria-hidden="true">
+    <div class="vl-lightbox__inner" id="vl-lightbox-panel">
+      <button type="button" class="vl-lightbox__close" id="vl-lightbox-close" aria-label="Close preview">×</button>
+      <img id="vl-lightbox-img" alt="" />
+      <div class="vl-lightbox__cap" id="vl-lightbox-cap"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/ui-animations.js"></script>
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/catalog.js"></script>
+  <script src="/static/js/stream.js"></script>
+</body>
+</html>

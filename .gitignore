@@ -1,0 +1,23 @@
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.DS_Store
+*.egg-info/
+dist/
+build/
+.env
+*.log
+config/roi/sessions/
+saved_images/
+vljob_*/
+vlstage_*/
+*.mp4
+*.avi
+
+# Duplicate of models/plate.pt at repo root
+best (1).pt
+
+# Generated SQLite violation store
+violations.db
